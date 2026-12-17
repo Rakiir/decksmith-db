@@ -52,8 +52,12 @@ docker compose down -v
 | name           | VARCHAR(100) | NOT NULL                             | Display Name |
 | username       | VARCHAR(50)  | UNIQUE, NOT NULL                     | Username |
 | email          | VARCHAR(255) | UNIQUE, NOT NULL                     | Email Address |
-| password_hash  | TEXT         | NOT NULL                             | Hashed Password |
+| password_hash  | TEXT         | NULL                                 | Hashed password; NULL for Google-only accounts |
 | created_at     | TIMESTAMPTZ  | NOT NULL DEFAULT NOW()                        | Account Creation Time |
+| google_sub     | TEXT         | UNIQUE, NULL                         | Google account id, set after Google sign-in |
+
+Emails are unique ignoring case (`users_email_lower_key`), and every user must have a password or a
+Google account (`users_has_login`).
 
 ### decks
 
@@ -90,4 +94,20 @@ To apply a newer script to an existing database:
 
 ```bash
 docker exec -i postgres-db psql -U admin -d mydb < db/04-cards-board-key-commander-quantity.sql
+docker exec -i postgres-db psql -U admin -d mydb < db/05-users-auth.sql
+```
+
+When the whole app runs from decksmith-backend's `./run.sh`, the database container is
+`decksmith-dev-db-1` or `decksmith-prod-db-1` and the database is `decksmith`:
+
+```bash
+docker exec -i decksmith-dev-db-1 psql -U admin -d decksmith < db/05-users-auth.sql
+```
+
+Decks created before logins existed belong to the placeholder `default` user. To move them to your
+account after signing up:
+
+```sql
+UPDATE decks SET user_id = (SELECT id FROM users WHERE email = 'you@example.com')
+WHERE user_id = (SELECT id FROM users WHERE username = 'default');
 ```
