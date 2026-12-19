@@ -17,6 +17,8 @@ This database stores:
     - Supports Commander and Pauper formats
 - Cards
     - Join table between decks and Scryfall API
+- Tags
+    - Per-deck labels (e.g. Ramp, Removal) that can be put on the cards of that deck
 
 Card data is NOT stored locally.  
 Instead, cards are referenced via the Scryfall API using `scryfall_id`.
@@ -85,6 +87,26 @@ Primary key: `(deck_id, scryfall_id, board)`, so the same card can appear in mor
 (for example 2 in main and 1 in sideboard). Commander decks store their commander(s) as rows with
 `board = 'commander'`.
 
+### deck_tags
+
+| Column      | Type        | Constraints                                   | Description |
+|-------------|-------------|-----------------------------------------------|-------------|
+| id          | SERIAL      | PRIMARY KEY                                   | Tag ID |
+| deck_id     | INT         | NOT NULL, FK → decks(id) ON DELETE CASCADE    | Deck the tag belongs to |
+| name        | VARCHAR(50) | NOT NULL, not blank                           | Tag name |
+| created_at  | TIMESTAMPTZ | NOT NULL DEFAULT NOW()                        | Creation Time |
+
+Tag names are unique within a deck, ignoring case (`UNIQUE (deck_id, lower(name))`).
+
+### card_tags
+
+| Column       | Type | Constraints                                       | Description |
+|--------------|------|---------------------------------------------------|-------------|
+| tag_id       | INT  | NOT NULL, FK → deck_tags(id) ON DELETE CASCADE    | Tag |
+| scryfall_id  | UUID | NOT NULL                                          | Tagged card (Scryfall) |
+
+Primary key: `(tag_id, scryfall_id)`. A tag applies to the card in its deck whatever board it is in.
+
 ---
 
 ## Migrations
@@ -95,6 +117,7 @@ To apply a newer script to an existing database:
 ```bash
 docker exec -i postgres-db psql -U admin -d mydb < db/04-cards-board-key-commander-quantity.sql
 docker exec -i postgres-db psql -U admin -d mydb < db/05-users-auth.sql
+docker exec -i postgres-db psql -U admin -d mydb < db/06-deck-tags.sql
 ```
 
 When the whole app runs from decksmith-backend's `./run.sh`, the database container is
@@ -102,6 +125,7 @@ When the whole app runs from decksmith-backend's `./run.sh`, the database contai
 
 ```bash
 docker exec -i decksmith-dev-db-1 psql -U admin -d decksmith < db/05-users-auth.sql
+docker exec -i decksmith-dev-db-1 psql -U admin -d decksmith < db/06-deck-tags.sql
 ```
 
 Decks created before logins existed belong to the placeholder `default` user. To move them to your
