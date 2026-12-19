@@ -53,7 +53,7 @@ docker compose down -v
 | username       | VARCHAR(50)  | UNIQUE, NOT NULL                     | Username |
 | email          | VARCHAR(255) | UNIQUE, NOT NULL                     | Email Address |
 | password_hash  | TEXT         | NOT NULL                             | Hashed Password |
-| created_at     | TIMESTAMP    | DEFAULT NOW()                        | Account Creation Time |
+| created_at     | TIMESTAMPTZ  | NOT NULL DEFAULT NOW()                        | Account Creation Time |
 
 ### decks
 
@@ -65,8 +65,8 @@ docker compose down -v
 | description  | TEXT         | NULL                                         | Optional Description |
 | primer       | TEXT         | NULL                                         | Deck Primer |
 | format       | deck_format  | NOT NULL                                     | commander / pauper |
-| created_at   | TIMESTAMP    | DEFAULT NOW()                                | Creation Time |
-| updated_at   | TIMESTAMP    | DEFAULT NOW()                                | Last Update Time |
+| created_at   | TIMESTAMPTZ  | NOT NULL DEFAULT NOW()                                | Creation Time |
+| updated_at   | TIMESTAMPTZ  | NOT NULL DEFAULT NOW()                                | Last Update Time |
 
 ### cards
 
@@ -74,5 +74,20 @@ docker compose down -v
 |---------------|------------|--------------------------------------------------|-------------|
 | deck_id       | INT         | NOT NULL, FK → decks(id) ON DELETE CASCADE       | Deck Reference |
 | scryfall_id   | UUID        | NOT NULL                                         | Card Collector ID (Scryfall) |
-| quantity      | INT         | NOT NULL DEFAULT 1                               | Number of Copies |
-| board         | card_board  | NOT NULL DEFAULT 'main'                          | main / sideboard / considering |
+| quantity      | INT         | NOT NULL DEFAULT 1, CHECK (quantity > 0)         | Number of Copies |
+| board         | card_board  | NOT NULL DEFAULT 'main'                          | commander / main / sideboard / considering |
+
+Primary key: `(deck_id, scryfall_id, board)`, so the same card can appear in more than one board
+(for example 2 in main and 1 in sideboard). Commander decks store their commander(s) as rows with
+`board = 'commander'`.
+
+---
+
+## Migrations
+
+Scripts in `db/` run in name order, but only when the data volume is first created.
+To apply a newer script to an existing database:
+
+```bash
+docker exec -i postgres-db psql -U admin -d mydb < db/04-cards-board-key-commander-quantity.sql
+```
